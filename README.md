@@ -49,3 +49,69 @@ vote.
 cannot certify a report whose precision note it could not read.
 
 ## Deploy
+
+```
+contract file : contracts/round_rule.py
+class name    : RoundRule
+constructor   : site_label, 3 to 64 characters
+```
+
+## Write method
+
+```
+check(case_id: str, text: str) -> str
+```
+
+`case_id` is 2 to 32 characters of letters, digits, `-`, `_` or `.`, and is written once.
+`text` is 20 to 4000 characters and 60 sentences at most. Each call returns the verdict and
+stores the reading.
+
+## Read methods
+
+| method | returns |
+|---|---|
+| `is_on_precision(case_id)` | the single boolean a downstream contract should read |
+| `verdict_of(case_id)` | one of the five verdicts, `""` for an unknown case |
+| `convention_of(case_id)` | sentence, unit word and unit value, for example `s1 thousand 1000` |
+| `word_of(case_id)` | the unit word, `thousand` for example |
+| `unit_of(case_id)` | the declared unit as a number, `0` when none |
+| `figures_of(case_id)` | every figure checked, with its sentence, for example `s2:12000 s3:4000` |
+| `off_of(case_id)` | `s3:11500`, every figure that ignores the declared unit |
+| `counts_of(case_id)` | `"2,1"`, figures checked, figures off |
+| `unit_count_of(case_id)` | how many sentences the document was numbered into |
+| `unit_text(case_id, n)` | the exact sentence behind a number |
+| `text_of(case_id)` | the document as stored |
+| `case_count()` / `config()` / `site_name()` | deployment state |
+
+## Honest limits
+
+The unit list is closed and English. A report that declares its precision in another
+language, or with a symbol, is `NO_CONVENTION` rather than guessed at. The contract checks
+the figures the model located, not every number in the document, so a figure in a sentence
+the model did not name is not judged. Years are skipped by their four digit range, so a
+report whose genuine amounts are all between 1900 and 2100 would be under checked.
+
+## Why this is deterministic
+
+Two validators can word their reading differently and still agree, because what crosses the
+boundary is a canonical signal the contract builds itself. Disagreement is a reading that
+names a different convention sentence or a different set of figure sentences. Both sides do
+the same arithmetic afterwards, so the verdict is a pure function of the agreed reading.
+
+## Test
+
+```
+python -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python scripts/prepare_test_sdk.py
+.venv/bin/pytest tests/direct -q
+```
+
+37 direct mode tests: the splitter, the unit reader, the figure reader, the year rule, all
+five verdicts, the validator accepting an agreeing reading and rejecting seven kinds of
+disagreeing or broken one, every refusal path, and the views after a check. No network, no
+Studio, the GenVM runs in memory.
+
+## License
+
+MIT
